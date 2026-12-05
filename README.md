@@ -25,7 +25,7 @@ npm test
 npm start
 ```
 
-Для Windows-сборки официальный MSI должен находиться в `vendor/windows/OpenVPN-2.7.10-I001-amd64.msi`. GitHub Actions скачивает его с официального сервера и проверяет Authenticode-подпись перед упаковкой:
+Для Windows-сборки официальный MSI должен находиться в `vendor/windows/OpenVPN-2.7.10-I001-amd64.msi`. GitHub Actions скачивает его с официального сервера и проверяет GPG-подписи официального пакета и исходников перед упаковкой:
 ```bash
 npm run dist:win
 ```
