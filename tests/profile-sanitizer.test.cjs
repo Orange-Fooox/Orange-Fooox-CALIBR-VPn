@@ -15,7 +15,7 @@ const server = {
 };
 
 const mainSource = fs.readFileSync('electron/main.cjs', 'utf8');
-const validateFn = mainSource.slice(mainSource.indexOf('function validateServerRecord('), mainSource.indexOf('\nipcMain.handle'));
+const validateFn = mainSource.slice(mainSource.indexOf('function isRussianServer('), mainSource.indexOf('\nipcMain.handle'));
 const decodeFn = mainSource.slice(mainSource.indexOf('function decodeProfile('), mainSource.indexOf('\nfunction findOpenVpn'));
 const mainFn = `${validateFn}\n${decodeFn}`;
 const mainContext = { Buffer, Error, Set };
@@ -39,7 +39,7 @@ for (const unsafe of [
 
 const appSource = fs.readFileSync('app.js', 'utf8');
 const appFns = appSource.slice(
-  appSource.indexOf('function decodeBase64Utf8'),
+  appSource.indexOf('function isRussianServer'),
   appSource.indexOf('\nasync function prepareProfile')
 );
 const browserContext = {
@@ -62,3 +62,7 @@ for (const badServer of [
 ]) assert.throws(() => mainContext.decodeProfile(badServer));
 
 console.log('PASS: wrong remote, unknown inline block, malformed block, and invalid server metadata are rejected');
+assert.throws(() => mainContext.decodeProfile({ ...server, cc: 'RU', country: 'Russia' }), /Российские VPN-узлы/);
+assert.equal(browserContext.isRussianServer({ cc: 'RU', country: 'Russia' }), true);
+assert.equal(browserContext.isRussianServer({ cc: 'GB', country: 'United Kingdom' }), false);
+console.log('PASS: Russian endpoints are blocked by both desktop and browser profile guards');
