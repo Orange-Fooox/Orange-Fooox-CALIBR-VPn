@@ -1,0 +1,25 @@
+{
+  "name": "calibr-vpn",
+  "version": "0.3.6",
+  "description": "КАЛИБР VPN — независимый клиент VPN Gate с интерфейсом в тактической стилистике.",
+  "main": "electron/main.cjs",
+  "author": "CALIBR VPN Community",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis",
+    "test": "node tests/profile-sanitizer.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "net.calibrvpn.client",
+    "productName": "ВПН",
+    "directories": {"output": "dist"},
+    "files": ["index.html","app.js","styles.css","assets/**/*","electron/**/*","manifest.webmanifest"],
+    "win": {"target": ["nsis"],"requestedExecutionLevel": "requireAdministrator","icon": "assets/icon.ico"},
+    "nsis": {"oneClick": false,"allowToChangeInstallationDirectory": true,"createDesktopShortcut": true,"createStartMenuShortcut": true}
+  }
+}
