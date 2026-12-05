@@ -10,6 +10,8 @@ on:
       - 'assets/**'
       - 'package.json'
       - 'tests/**'
+      - 'build/**'
+      - 'vendor/windows/**'
       - '.github/workflows/build-windows.yml'
 jobs:
   build:
@@ -19,6 +21,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Download official OpenVPN Community MSI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path vendor/windows | Out-Null
+          $url = 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi'
+          $file = 'vendor/windows/OpenVPN-2.7.10-I001-amd64.msi'
+          Invoke-WebRequest -Uri $url -OutFile $file
+          $signature = Get-AuthenticodeSignature -FilePath $file
+          if ($signature.Status -ne 'Valid') {
+            throw "OpenVPN MSI signature is not valid: $($signature.Status)"
+          }
+          if ($signature.SignerCertificate.Subject -notmatch 'OpenVPN') {
+            throw "Unexpected MSI signer: $($signature.SignerCertificate.Subject)"
+          }
+          Get-FileHash -Algorithm SHA256 $file | Format-List
+          Write-Host "Verified signed OpenVPN MSI: $($signature.SignerCertificate.Subject)"
       - run: npm install
       - run: node --check app.js
       - run: node --check electron/main.cjs
