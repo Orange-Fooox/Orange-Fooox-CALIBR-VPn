@@ -1,10 +1,11 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const { spawn } = require('node:child_process');
 const https = require('node:https');
 const API = 'https://www.vpngate.net/api/iphone/';
-let win, vpnProcess = null, vpnTimer = null;
+let win, vpnTimer = null, vpnMonitor = null, vpnProfileName = null, vpnGuiPath = null;
 let status = { connected: false, state: 'disconnected', message: 'НЕ ПОДКЛЮЧЕНО' };
 function createWindow() {
   win = new BrowserWindow({ width: 1280, height: 850, minWidth: 900, minHeight: 650, backgroundColor: '#1A1D22', title: 'ВПН', icon: path.join(__dirname, '..', 'assets', 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -40,21 +41,31 @@ function decodeProfile(server) {
   if(inline)throw new Error('Не закрыт встроенный блок сертификата.');
   if(!remote) throw new Error('Адрес сервера в профиле не совпадает с каталогом.'); if(!out.some(x=>/^<ca>$/i.test(x.trim()))) throw new Error('В профиле нет CA-сертификата.'); if(!out.some(x=>/^<cert>$/i.test(x.trim()))||!out.some(x=>/^<key>$/i.test(x.trim()))) throw new Error('В профиле нет клиентской пары сертификат/ключ.'); return out.join('\n').trim()+'\n';
 }
-function findOpenVpn() { const roots=[process.env.ProgramFiles||'C:\\Program Files',process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)']; return roots.map(root=>path.join(root,'OpenVPN','bin','openvpn.exe')).find(p=>fs.existsSync(p)); }
+function findOpenVpnGui() { const roots=[process.env.ProgramFiles||'C:\\Program Files',process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)']; return roots.map(root=>path.join(root,'OpenVPN','bin','openvpn-gui.exe')).find(p=>fs.existsSync(p)); }
+function stopVpnWatch() { if(vpnTimer)clearTimeout(vpnTimer);vpnTimer=null;if(vpnMonitor)clearInterval(vpnMonitor);vpnMonitor=null; }
+function runOpenVpnGui(args) { return new Promise((resolve,reject)=>{ if(!vpnGuiPath) return reject(new Error('Не найден встроенный OpenVPN GUI.')); const child=spawn(vpnGuiPath,args,{windowsHide:true,stdio:'ignore',detached:true}); child.once('error',reject); child.once('spawn',()=>{child.unref();resolve();}); }); }
 ipcMain.handle('vpn:connect', async (_e, server) => {
-  if(process.platform!=='win32') throw new Error('Нативный запуск туннеля пока доступен только в Windows. На Android профиль передаётся в OpenVPN Connect.');
-  if(vpnProcess) throw new Error('Сначала отключи текущее соединение.');
-  const exe=findOpenVpn(); if(!exe){const choice=await dialog.showMessageBox(win,{type:'warning',buttons:['Открыть сайт OpenVPN','Отмена'],defaultId:0,message:'Не найден OpenVPN Community',detail:'Установи OpenVPN Community. Для туннеля потребуются права администратора.'});if(choice.response===0)await shell.openExternal('https://openvpn.net/community-downloads/');throw new Error('Установи OpenVPN Community и повтори подключение.');}
-  const config=decodeProfile(server),dir=path.join(app.getPath('userData'),'profiles');fs.mkdirSync(dir,{recursive:true});const configPath=path.join(dir,`CALIBR-${server.cc}-${server.ip.replaceAll('.','-')}.ovpn`);fs.writeFileSync(configPath,config,{mode:0o600});
+  if(process.platform!=='win32') throw new Error('Встроенный VPN-движок пока доступен только в Windows. Android-интеграция OpenVPN Core ещё разрабатывается.');
+  if(vpnProfileName) throw new Error('Сначала отключи текущее соединение.');
+  vpnGuiPath=findOpenVpnGui();
+  if(!vpnGuiPath){const choice=await dialog.showMessageBox(win,{type:'warning',buttons:['Открыть сайт OpenVPN','Отмена'],defaultId:0,message:'Не найден встроенный OpenVPN Community',detail:'Переустанови КАЛИБР VPN: установщик должен включать OpenVPN Community.'});if(choice.response===0)await shell.openExternal('https://openvpn.net/community-downloads/');throw new Error('OpenVPN Community не найден. Переустанови КАЛИБР VPN.');}
+  const config=decodeProfile(server),profileName=`CALIBR-${server.cc}-${server.ip.replaceAll('.','-')}`;
+  const configDir=path.join(os.homedir(),'OpenVPN','config'),logDir=path.join(os.homedir(),'OpenVPN','log');
+  fs.mkdirSync(configDir,{recursive:true});fs.mkdirSync(logDir,{recursive:true});
+  const configPath=path.join(configDir,`${profileName}.ovpn`),logPath=path.join(logDir,`${profileName}.log`);
+  fs.writeFileSync(configPath,config,{mode:0o600});try{fs.rmSync(logPath,{force:true});}catch{}
+  vpnProfileName=profileName;
   emitStatus({connected:false,state:'connecting',message:`СОЕДИНЕНИЕ С ${server.country.toUpperCase()}…`});
-  vpnProcess=spawn(exe,['--config',configPath,'--verb','3'],{windowsHide:true, stdio:['ignore','pipe','pipe']});
-  if(vpnTimer)clearTimeout(vpnTimer);
-  vpnTimer=setTimeout(()=>{if(vpnProcess){const p=vpnProcess;vpnProcess=null;p.kill();emitStatus({connected:false,state:'error',message:'ТАЙМ-АУТ ПОДКЛЮЧЕНИЯ · ВЫБЕРИ ДРУГОЙ УЗЕЛ'});}},45000);
-  const handleOutput=d=>{const s=d.toString();if(s.includes('Initialization Sequence Completed')){if(vpnTimer)clearTimeout(vpnTimer);vpnTimer=null;emitStatus({connected:true,state:'connected',message:`ПОДКЛЮЧЕНО · ${server.country.toUpperCase()}`});}if(/AUTH_FAILED|TLS Error|Connection refused|Exiting due to fatal error|Options error/i.test(s)){if(vpnTimer)clearTimeout(vpnTimer);vpnTimer=null;emitStatus({connected:false,state:'error',message:'ОШИБКА ПОДКЛЮЧЕНИЯ · ПОПРОБУЙ ДРУГОЙ УЗЕЛ'});if(vpnProcess){const failed=vpnProcess;vpnProcess=null;failed.kill();}}};
-  vpnProcess.stdout.on('data',handleOutput);vpnProcess.stderr.on('data',handleOutput);
-  vpnProcess.on('error',()=>{if(vpnTimer)clearTimeout(vpnTimer);vpnTimer=null;vpnProcess=null;emitStatus({connected:false,state:'error',message:'НЕ УДАЛОСЬ ЗАПУСТИТЬ OPENVPN'});});
-  vpnProcess.on('exit',()=>{if(vpnTimer)clearTimeout(vpnTimer);vpnTimer=null;vpnProcess=null;if(status.state!=='error')emitStatus({connected:false,state:'disconnected',message:'НЕ ПОДКЛЮЧЕНО'});});return {ok:true};
+  try { await runOpenVpnGui(['--command','connect',profileName]); }
+  catch(e){vpnProfileName=null;emitStatus({connected:false,state:'error',message:'НЕ УДАЛОСЬ ЗАПУСТИТЬ OPENVPN GUI'});throw e;}
+  stopVpnWatch();
+  vpnTimer=setTimeout(()=>{if(vpnProfileName===profileName){stopVpnWatch();runOpenVpnGui(['--command','disconnect',profileName]).catch(()=>{});vpnProfileName=null;emitStatus({connected:false,state:'error',message:'ТАЙМ-АУТ ПОДКЛЮЧЕНИЯ · ВЫБЕРИ ДРУГОЙ УЗЕЛ'});}},60000);
+  vpnMonitor=setInterval(()=>{if(vpnProfileName!==profileName)return;let log='';try{log=fs.readFileSync(logPath,'utf8').slice(-30000);}catch{return;}
+    if(log.includes('Initialization Sequence Completed')){stopVpnWatch();emitStatus({connected:true,state:'connected',message:`ПОДКЛЮЧЕНО · ${server.country.toUpperCase()}`});}
+    else if(/AUTH_FAILED|TLS Error|Connection refused|Exiting due to fatal error|Options error|All TAP-Windows adapters on this system are currently in use/i.test(log)){stopVpnWatch();vpnProfileName=null;emitStatus({connected:false,state:'error',message:'ОШИБКА ПОДКЛЮЧЕНИЯ · ПОПРОБУЙ ДРУГОЙ УЗЕЛ'});}
+  },700);
+  return {ok:true};
 });
-ipcMain.handle('vpn:disconnect', async()=>{if(vpnTimer)clearTimeout(vpnTimer);vpnTimer=null;if(vpnProcess){const p=vpnProcess;vpnProcess=null;p.kill();}emitStatus({connected:false,state:'disconnected',message:'ОТКЛЮЧЕНО'});return {ok:true};});
+ipcMain.handle('vpn:disconnect', async()=>{const name=vpnProfileName;if(!name){emitStatus({connected:false,state:'disconnected',message:'НЕ ПОДКЛЮЧЕНО'});return {ok:true};}stopVpnWatch();emitStatus({connected:false,state:'disconnecting',message:'РАЗРЫВ СОЕДИНЕНИЯ…'});try{await runOpenVpnGui(['--command','disconnect',name]);vpnProfileName=null;emitStatus({connected:false,state:'disconnected',message:'ОТКЛЮЧЕНО'});return {ok:true};}catch(e){emitStatus({connected:false,state:'error',message:'НЕ УДАЛОСЬ ОТПРАВИТЬ КОМАНДУ ОТКЛЮЧЕНИЯ'});throw e;}});
 ipcMain.handle('vpn:status',()=>status);
-app.whenReady().then(createWindow);app.on('window-all-closed',()=>{if(vpnTimer)clearTimeout(vpnTimer);if(vpnProcess)vpnProcess.kill();if(process.platform!=='darwin')app.quit();});
+app.whenReady().then(createWindow);app.on('window-all-closed',()=>{const name=vpnProfileName;stopVpnWatch();if(name&&vpnGuiPath)runOpenVpnGui(['--command','disconnect',name]).catch(()=>{});vpnProfileName=null;if(process.platform!=='darwin')app.quit();});
