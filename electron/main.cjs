@@ -29,6 +29,7 @@ function isRussianServer(server) {
   return cc === 'RU' || /^(russia|russian federation|россия|российская федерация)$/.test(country);
 }
 function validateServerRecord(server) {
+  if (String(server?.cc || '').toUpperCase() === 'RU') throw new Error('Российские VPN-узлы запрещены настройками КАЛИБР VPN.');
   if (!server || typeof server !== 'object') throw new Error('Некорректные данные сервера.');
   if (isRussianServer(server)) throw new Error('Российские VPN-узлы отключены в КАЛИБР VPN.');
   if (!/^(?:[A-Z]{2})$/.test(String(server.cc || ''))) throw new Error('Некорректный код страны.');
