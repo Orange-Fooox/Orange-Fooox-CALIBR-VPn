@@ -1,0 +1,31 @@
+КАЛИБР VPN 0.3.6 — отчёт сборки
+Дата: 2026-12-05
+Ветка: main
+
+РЕПОЗИТОРИЙ
+https://github.com/Orange-Fooox/Orange-Fooox-CALIBR-VPn
+
+СБОРКА WINDOWS
+- GitHub Actions: Build Windows installer — SUCCESS
+- node --check app.js — PASS
+- node --check electron/main.cjs — PASS
+- npm test — PASS
+- NSIS Setup.exe создан: ВПН Setup 0.3.6.exe
+- Формат проверен: PE32 / Nullsoft Installer
+- Размер: 91,473,003 байта
+- SHA-256: cbcccbaaf64ced1408ba91d71e51b1410a9474b9c5eae4284187638c8453be31
+- Установщик не подписан сертификатом издателя; Windows SmartScreen может показать предупреждение.
+
+СБОРКА ANDROID
+- GitHub Actions: Build Android APK — SUCCESS
+- Gradle :app:assembleDebug — PASS
+- APK: app-debug.apk
+- Размер: 3,502,910 байт
+- ZIP-структура APK проверена, AndroidManifest.xml и DEX-файлы присутствуют.
+- SHA-256: 87905d43a162225a82a787e225301fcb917039d97ca464f905ebf12514f9a326
+
+ФУНКЦИОНАЛЬНЫЕ ОГРАНИЧЕНИЯ
+- Windows-клиент запускает OpenVPN Community (openvpn.exe), который должен быть установлен отдельно.
+- Android-клиент передаёт .ovpn-профиль в OpenVPN Connect. Встроенного Android VPN engine/VpnService в этой версии нет.
+- Реальное подключение к VPN Gate и изменение внешнего IP на физическом Windows/Android-устройстве не проверялись.
+- VPN Gate — публичные добровольческие узлы; их доступность и доверенность не гарантируются. Не передавайте через них секретные данные.
