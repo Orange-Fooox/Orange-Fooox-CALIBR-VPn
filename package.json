@@ -7,8 +7,9 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis --publish never",
-    "test": "node tests/profile-sanitizer.test.cjs"
+    "dist:win": "node scripts/download-map-assets.js && electron-builder --win nsis --publish never",
+    "test": "node tests/profile-sanitizer.test.cjs",
+    "assets:maps": "node scripts/download-map-assets.js"
   },
   "devDependencies": {
     "electron": "^35.0.0",
