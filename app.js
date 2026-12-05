@@ -1,4 +1,5 @@
 const API_URL = 'https://www.vpngate.net/api/iphone/';
+const serverEngine = window.CalibrServerEngine;
 let androidRequestId = 0;
 window.__calibrAndroidResult = (id, result) => { const pending = window.__calibrAndroidPending?.[id]; if (!pending) return; delete window.__calibrAndroidPending[id]; result.ok ? pending.resolve(result.data) : pending.reject(new Error(result.error || 'Ошибка Android-клиента')); };
 window.__calibrAndroidPending = {};
@@ -89,7 +90,7 @@ async function loadServers(){
   })();
   return serverRefreshPromise;
 }
-function populateCountries(){const sel=$('country'),old=sel.value;sel.innerHTML='<option value="">ВСЕ КАРТЫ</option>'+gameMaps.map(m=>`<option value="${escapeAttr(m.name)}">${escapeHtml(m.name)}</option>`).join('');sel.value=old;}
+function populateCountries(){const sel=$('country'),old=sel.value;const countries=[...new Map(servers.map(s=>[s.cc,{cc:s.cc,name:s.country}])).values()].sort((a,b)=>a.name.localeCompare(b.name,'ru'));sel.innerHTML='<option value="">ВСЕ СТРАНЫ</option>'+countries.map(c=>`<option value="${escapeAttr(c.cc)}">${escapeHtml(c.name)}</option>`).join('');sel.value=countries.some(c=>c.cc===old)?old:'';}
 function render(){const term=$('search').value.trim().toLowerCase(),operation=$('country').value,sort=$('sort').value;let list=servers.filter(s=>(!operation||mapForCountry(s.cc).name===operation)&&(!term||`${mapForCountry(s.cc).name} ${s.ip} ${s.host}`.toLowerCase().includes(term)));list.sort((a,b)=>sort==='ping'?a.ping-b.ping:sort==='sessions'?b.sessions-a.sessions:sort==='speed'?b.speed-a.speed:qualityScore(b)-qualityScore(a));$('server-count').textContent=servers.length.toLocaleString('ru-RU');$('shown-count').textContent=list.length.toLocaleString('ru-RU');$('country-count').textContent=gameMaps.length;
   if(!list.length){$('server-list').innerHTML='<div class="empty">НЕТ УЗЛОВ ПО ЭТИМ ФИЛЬТРАМ</div>';return;}
   $('server-list').innerHTML=list.slice(0,100).map((s,i)=>`<article class="server-card"><div class="map-thumb" role="img" aria-label="Карта ${mapForCountry(s.cc).name}" style="--map-image:url(&quot;${mapForCountry(s.cc).image}&quot;)"><span>${mapForCountry(s.cc).name}</span></div><div class="server-country"><strong>${mapForCountry(s.cc).name}</strong><small>СЕТЕВОЙ УЗЕЛ · ${escapeHtml(s.ip)} · ${escapeHtml(s.host)}</small></div><div class="metric"><b class="${s.ping<100?'good':s.ping>250?'bad':''}">${s.ping} мс</b><small>ПИНГ · ${s.sessions} СЕССИЙ</small></div><div class="metric"><b>${fmtSpeed(s.speed)}</b><small>СКОРОСТЬ ЛИНИИ</small></div><div class="metric"><b>${fmtUptime(s.uptime)}</b><small>АПТАЙМ УЗЛА</small></div><button class="connect-btn" data-index="${servers.indexOf(s)}">${window.calibrNative?.isDesktop?'ПОДКЛЮЧИТЬ':window.calibrAndroid?'ИМПОРТ':'ВЫБРАТЬ ↗'}</button></article>`).join('');
