@@ -56,7 +56,7 @@ ipcMain.handle('vpn:connect', async (_e, server) => {
   fs.writeFileSync(configPath,config,{mode:0o600});try{fs.rmSync(logPath,{force:true});}catch{}
   vpnProfileName=profileName;
   emitStatus({connected:false,state:'connecting',message:`СОЕДИНЕНИЕ С ${server.country.toUpperCase()}…`});
-  try { await runOpenVpnGui(['--command','connect',profileName]); }
+  try { await runOpenVpnGui(['--command','rescan']); await runOpenVpnGui(['--command','connect',profileName]); }
   catch(e){vpnProfileName=null;emitStatus({connected:false,state:'error',message:'НЕ УДАЛОСЬ ЗАПУСТИТЬ OPENVPN GUI'});throw e;}
   stopVpnWatch();
   vpnTimer=setTimeout(()=>{if(vpnProfileName===profileName){stopVpnWatch();runOpenVpnGui(['--command','disconnect',profileName]).catch(()=>{});vpnProfileName=null;emitStatus({connected:false,state:'error',message:'ТАЙМ-АУТ ПОДКЛЮЧЕНИЯ · ВЫБЕРИ ДРУГОЙ УЗЕЛ'});}},60000);
