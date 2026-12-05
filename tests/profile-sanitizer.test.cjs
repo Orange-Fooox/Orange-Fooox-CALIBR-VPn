@@ -17,7 +17,7 @@ const server = {
 const mainSource = fs.readFileSync('electron/main.cjs', 'utf8');
 const validateFn = mainSource.slice(mainSource.indexOf('function isRussianServer('), mainSource.indexOf('\nfunction parseCsvLine'));
 const decodeFn = mainSource.slice(mainSource.indexOf('function decodeProfile('), mainSource.indexOf('\nfunction findOpenVpn'));
-const mainFn = `${russianFn}\n${validateFn}\n${decodeFn}`;
+const mainFn = `${validateFn}\n${decodeFn}`;
 const mainContext = { Buffer, Error, Set };
 vm.createContext(mainContext);
 vm.runInContext(`${mainFn}; this.decodeProfile = decodeProfile;`, mainContext);
