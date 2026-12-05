@@ -13,39 +13,66 @@ on:
       - 'build/**'
       - 'vendor/windows/**'
       - '.github/workflows/build-windows.yml'
+
+concurrency:
+  group: calibr-vpn-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  verify-openvpn:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install GnuPG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnupg
+      - name: Download and verify official OpenVPN Community package and source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/windows
+          fingerprint='F554A3687412CFFEBDEFE0A312F5F7B42F2B01E7'
+          curl --fail --location --silent --show-error "https://keys.openpgp.org/vks/v1/by-fingerprint/$fingerprint" -o vendor/windows/openvpn-security-key.asc
+          gpg --batch --import vendor/windows/openvpn-security-key.asc
+          actual="$(gpg --with-colons --fingerprint | awk -F: '/^fpr:/ { print $10; exit }')"
+          test "$actual" = "$fingerprint"
+          msi='vendor/windows/OpenVPN-2.7.10-I001-amd64.msi'
+          source='vendor/windows/openvpn-2.7.10.tar.gz'
+          curl --fail --location --silent --show-error 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi' -o "$msi"
+          curl --fail --location --silent --show-error 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi.asc' -o "$msi.asc"
+          curl --fail --location --silent --show-error 'https://build.openvpn.net/downloads/releases/openvpn-2.7.10.tar.gz' -o "$source"
+          curl --fail --location --silent --show-error 'https://build.openvpn.net/downloads/releases/openvpn-2.7.10.tar.gz.asc' -o "$source.asc"
+          gpg --batch --verify "$msi.asc" "$msi"
+          gpg --batch --verify "$source.asc" "$source"
+          sha256sum "$msi" "$source"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-openvpn-runtime
+          path: |
+            vendor/windows/OpenVPN-2.7.10-I001-amd64.msi
+            vendor/windows/openvpn-2.7.10.tar.gz
+          if-no-files-found: error
+
   build:
+    needs: verify-openvpn
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-openvpn-runtime
+          path: vendor/windows
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Download and verify official OpenVPN Community package and source
+      - name: Verify bundled OpenVPN files
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path vendor/windows | Out-Null
-          choco install gnupg --no-progress -y
-          $env:PATH += ';C:\Program Files (x86)\GnuPG\bin;C:\Program Files\GnuPG\bin'
-          $fingerprint = 'F554A3687412CFFEBDEFE0A312F5F7B42F2B01E7'
-          Invoke-WebRequest -Uri "https://keys.openpgp.org/vks/v1/by-fingerprint/$fingerprint" -OutFile vendor/windows/openvpn-security-key.asc
-          gpg --batch --import vendor/windows/openvpn-security-key.asc
-          if ($LASTEXITCODE -ne 0) { throw 'Could not import the pinned OpenVPN release signing key.' }
-          $actualFingerprint = (gpg --with-colons --fingerprint | Select-String '^fpr:' | Select-Object -First 1).ToString().Split(':')[9]
-          if ($actualFingerprint -ne $fingerprint) { throw "Unexpected OpenVPN signing key fingerprint: $actualFingerprint" }
           $msi = 'vendor/windows/OpenVPN-2.7.10-I001-amd64.msi'
-          $sig = "$msi.asc"
           $source = 'vendor/windows/openvpn-2.7.10.tar.gz'
-          $sourceSig = "$source.asc"
-          Invoke-WebRequest -Uri 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi' -OutFile $msi
-          Invoke-WebRequest -Uri 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi.asc' -OutFile $sig
-          Invoke-WebRequest -Uri 'https://build.openvpn.net/downloads/releases/openvpn-2.7.10.tar.gz' -OutFile $source
-          Invoke-WebRequest -Uri 'https://build.openvpn.net/downloads/releases/openvpn-2.7.10.tar.gz.asc' -OutFile $sourceSig
-          gpg --batch --verify $sig $msi
-          if ($LASTEXITCODE -ne 0) { throw 'OpenVPN MSI GPG signature verification failed.' }
-          gpg --batch --verify $sourceSig $source
-          if ($LASTEXITCODE -ne 0) { throw 'OpenVPN source archive GPG signature verification failed.' }
+          if (-not (Test-Path $msi) -or (Get-Item $msi).Length -lt 1000000) { throw 'Verified OpenVPN MSI artifact is missing or truncated.' }
+          if (-not (Test-Path $source) -or (Get-Item $source).Length -lt 100000) { throw 'OpenVPN source archive artifact is missing or truncated.' }
           Get-FileHash -Algorithm SHA256 $msi
           Get-FileHash -Algorithm SHA256 $source
       - run: npm install
