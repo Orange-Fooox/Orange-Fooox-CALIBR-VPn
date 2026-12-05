@@ -84,6 +84,8 @@ jobs:
           if ($install.ExitCode -notin @(0, 3010)) { throw "OpenVPN MSI installation failed with code $($install.ExitCode)" }
           $exe = Join-Path $env:ProgramFiles 'OpenVPN\bin\openvpn.exe'
           if (-not (Test-Path $exe)) { throw "OpenVPN executable not found after MSI install: $exe" }
+          $gui = Join-Path $env:ProgramFiles 'OpenVPN\\bin\\openvpn-gui.exe'
+          if (-not (Test-Path $gui)) { throw "OpenVPN GUI not found after MSI install: $gui" }
           & $exe --version
           if ($LASTEXITCODE -ne 0) { throw 'Bundled OpenVPN executable failed its version smoke test.' }
           $uninstall = Start-Process -FilePath msiexec.exe -ArgumentList @('/x', $msi, '/qn', '/norestart') -Wait -PassThru
