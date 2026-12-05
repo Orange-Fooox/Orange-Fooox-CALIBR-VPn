@@ -88,7 +88,7 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 
 async function connectNative(server){
   try{
-    $('message').style.display='block';$('message').className='message';$('message').textContent=`ПОДКЛЮЧАЕМСЯ К ${server.country.toUpperCase()}…`;
+    $('message').style.display='block';$('message').className='message';$('message').textContent=`ПОДКЛЮЧАЕМСЯ К ${mapForCountry(server.cc).name}…`;
     await window.calibrNative.connect(server);
   }catch(e){$('message').style.display='block';$('message').className='message error';$('message').textContent=e.message||'Не удалось подключиться.';}
 }
