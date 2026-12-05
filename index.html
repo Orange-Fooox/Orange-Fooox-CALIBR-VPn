@@ -58,7 +58,7 @@
         <section class="toolbar" aria-label="Фильтры серверов">
           <label class="search-box"><span class="search-icon">⌕</span><span class="field-stack"><small>ПОИСК УЗЛА</small><input id="search" type="search" placeholder="АДРЕС / HOST / КАРТА" autocomplete="off"></span></label>
           <label class="select-wrap"><small>ТЕАТР ОПЕРАЦИИ</small><select id="country"><option value="">ВСЕ КАРТЫ</option></select></label>
-          <label class="select-wrap"><small>ПРИОРИТЕТ</small><select id="sort"><option value="speed">СКОРОСТЬ · ВЫШЕ</option><option value="ping">ЗАДЕРЖКА · НИЖЕ</option><option value="sessions">СЕССИИ · БОЛЬШЕ</option></select></label>
+          <label class="select-wrap"><small>ПРИОРИТЕТ</small><select id="sort"><option value="smart">УМНЫЙ ВЫБОР · БАЛАНС</option><option value="speed">СКОРОСТЬ · ВЫШЕ</option><option value="ping">ЗАДЕРЖКА · НИЖЕ</option><option value="sessions">СЕССИИ · БОЛЬШЕ</option></select></label>
           <button id="refresh" class="refresh-btn" type="button"><span>↻</span> СКАНИРОВАТЬ</button>
         </section>
         <div class="stats-strip">
@@ -78,6 +78,7 @@
     </main>
     <footer class="footer"><div class="footer-brand"><img src="https://playcaliber.com/s/img/logo_white.79ec9dada16c.svg" alt="CALIBER" onerror="this.style.display='none'"><span>ВПН</span></div><span class="footer-disclaimer">НЕОФИЦИАЛЬНЫЙ ПРОЕКТ. НЕ АФФИЛИРОВАН С CALIBER ИЛИ VPN GATE.</span><a href="https://www.vpngate.net/en/" target="_blank" rel="noopener">ИСТОЧНИК VPN GATE ↗</a></footer>
   </div>
+  <script src="server-engine.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
