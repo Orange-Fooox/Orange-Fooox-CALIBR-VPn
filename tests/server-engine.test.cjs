@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const engine = require('../server-engine.cjs');
+const engine = require('../server-engine.js');
 
 const servers = [
   { cc: 'RU', country: 'Russia', ping: 5, speed: 900_000_000, sessions: 1, uptime: 2_000_000 },
