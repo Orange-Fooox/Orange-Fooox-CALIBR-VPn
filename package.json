@@ -1,7 +1,7 @@
 {
   "name": "calibr-vpn",
-  "version": "0.3.6",
-  "description": "КАЛИБР VPN — независимый клиент VPN Gate с интерфейсом в тактической стилистике.",
+  "version": "0.3.7",
+  "description": "КАЛИБР VPN — независимый клиент VPN Gate со встроенным OpenVPN для Windows.",
   "main": "electron/main.cjs",
   "author": "CALIBR VPN Community",
   "license": "MIT",
@@ -19,7 +19,21 @@
     "productName": "ВПН",
     "directories": {"output": "dist"},
     "files": ["index.html","app.js","styles.css","assets/**/*","electron/**/*","manifest.webmanifest"],
-    "win": {"target": ["nsis"],"requestedExecutionLevel": "requireAdministrator","icon": "assets/icon.ico"},
-    "nsis": {"oneClick": false,"allowToChangeInstallationDirectory": true,"createDesktopShortcut": true,"createStartMenuShortcut": true}
+    "extraResources": [
+      {
+        "from": "vendor/windows/OpenVPN-2.7.10-I001-amd64.msi",
+        "to": "openvpn/OpenVPN-2.7.10-I001-amd64.msi"
+      }
+    ],
+    "win": {"target": ["nsis"],"icon": "assets/icon.ico"},
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh"
+    }
   }
 }
