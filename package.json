@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "node scripts/download-map-assets.js && electron-builder --win nsis --publish never",
-    "test": "node tests/profile-sanitizer.test.cjs",
+    "test": "node tests/profile-sanitizer.test.cjs && node tests/server-engine.test.cjs",
     "assets:maps": "node scripts/download-map-assets.js"
   },
   "devDependencies": {
