@@ -22,10 +22,8 @@ jobs:
   verify-openvpn:
     runs-on: ubuntu-latest
     steps:
-      - name: Install GnuPG
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gnupg
+      - name: Check preinstalled GnuPG
+        run: gpg --version
       - name: Download and verify official OpenVPN Community package and source
         shell: bash
         run: |
