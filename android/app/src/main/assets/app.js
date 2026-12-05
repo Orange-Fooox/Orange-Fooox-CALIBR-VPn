@@ -7,10 +7,10 @@ const $ = (id) => document.getElementById(id);
 let servers = [];
 let deferredInstall = null;
 const gameMaps = [
-  {name:'КОСМОДРОМ', subtitle:'АРХИПЕЛАГ ИСВЕРДЕН · ПУСКОВАЯ ПЛОЩАДКА', image:'https://cdn-ws.playcaliber.com/media/news/2024/06/05/Screen_5.jpg'},
-  {name:'ЗАМЁРЗШИЙ ГОРОД', subtitle:'АРХИПЕЛАГ ИСВЕРДЕН · СЕВЕРНЫЙ ПОСЁЛОК', image:'https://cdn-ws.playcaliber.com/media/news/2023/12/11/Screen1.jpg'},
-  {name:'РАДАР', subtitle:'ЗАЛЕССЬЕ · РАДИОЛОКАЦИОННЫЙ КОМПЛЕКС', image:'https://cdn-ws.playcaliber.com/media/news/2022/07/06/scr1.jpg'},
-  {name:'ПЕРЕПРАВА', subtitle:'ЗАЛЕССЬЕ · РЕЧНОЙ РАЙОН', image:'https://cdn-ws.playcaliber.com/media/news/2021/09/20/04.jpg'}
+  {name:'КОСМОДРОМ', subtitle:'АРХИПЕЛАГ ИСВЕРДЕН · ПУСКОВАЯ ПЛОЩАДКА', image:'assets/maps/cosmodrome.jpg'},
+  {name:'ЗАМЁРЗШИЙ ГОРОД', subtitle:'АРХИПЕЛАГ ИСВЕРДЕН · СЕВЕРНЫЙ ПОСЁЛОК', image:'assets/maps/frozen-city.jpg'},
+  {name:'РАДАР', subtitle:'ЗАЛЕССЬЕ · РАДИОЛОКАЦИОННЫЙ КОМПЛЕКС', image:'assets/maps/radar.jpg'},
+  {name:'ПЕРЕПРАВА', subtitle:'ЗАЛЕССЬЕ · РЕЧНОЙ РАЙОН', image:'assets/maps/crossing.jpg'}
 ];
 function mapForCountry(cc){const code=String(cc||'');const index=code ? [...code].reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%gameMaps.length : 0;return gameMaps[index];}
 function updateHeroMap(map){
