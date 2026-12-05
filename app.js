@@ -21,17 +21,11 @@ function qualityScore(server) {
   const speed = Math.max(0, Number(server.speed) || 0);
   const uptime = Math.max(0, Number(server.uptime) || 0);
   const sessions = Math.max(0, Number(server.sessions) || 0);
-  const countryRank = PREFERRED_COUNTRIES.indexOf(String(server.cc || '').toUpperCase());
-  const countryBonus = countryRank < 0 ? 0 : 14 - countryRank * 1.5;
-  return countryBonus
-    + 32 / (1 + ping / 120)
-    + 30 * (speed / (speed + 120_000_000))
-    + 14 * (uptime / (uptime + 604_800))
-    + 10 * (1 / (1 + sessions / 18));
+  return serverEngine.score(server);
 }
 function normalizeServerList(list) {
   const seen = new Set();
-  return list.filter(s => {
+  return serverEngine.filterAllowed(list).filter(s => {
     if (!s || !s.ip || isRussianServer(s)) return false;
     const key = String(s.ip);
     if (seen.has(key)) return false;
@@ -68,7 +62,7 @@ function parseCsv(text){
   return lines.slice(headerIndex+1).map(line=>{
     const values=parseCsvLine(line); const row={}; headers.forEach((h,i)=>row[h]=values[i]??'');
     return {host:row.HostName,ip:row.IP,country:row.CountryLong,cc:row.CountryShort,ping:+row.Ping||0,speed:+row.Speed||0,sessions:+row.NumVpnSessions||0,uptime:+row.Uptime||0,config:row.OpenVPN_ConfigData_Base64||''};
-  }).filter(s=>s.ip && s.country && s.config && s.ping>0 && !isRussianServer(s));
+  }).filter(s=>s.ip && s.country && s.config && s.ping>0 && serverEngine.isAllowed(s));
 }
 function parseCsvLine(line){let out=[],v='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){v+='"';i++;}else if(c==='"'){q=!q;}else if(c===','&&!q){out.push(v);v='';}else v+=c;}out.push(v);return out;}
 function setStatus(text,ok=false){$('api-status').textContent=text;$('api-status').previousElementSibling.style.background=ok?'var(--green)':'var(--red)';}
@@ -91,7 +85,7 @@ async function loadServers(){
   return serverRefreshPromise;
 }
 function populateCountries(){const sel=$('country'),old=sel.value;const countries=[...new Map(servers.map(s=>[s.cc,{cc:s.cc,name:s.country}])).values()].sort((a,b)=>a.name.localeCompare(b.name,'ru'));sel.innerHTML='<option value="">ВСЕ СТРАНЫ</option>'+countries.map(c=>`<option value="${escapeAttr(c.cc)}">${escapeHtml(c.name)}</option>`).join('');sel.value=countries.some(c=>c.cc===old)?old:'';}
-function render(){const term=$('search').value.trim().toLowerCase(),operation=$('country').value,sort=$('sort').value;let list=servers.filter(s=>(!operation||mapForCountry(s.cc).name===operation)&&(!term||`${mapForCountry(s.cc).name} ${s.ip} ${s.host}`.toLowerCase().includes(term)));list.sort((a,b)=>sort==='ping'?a.ping-b.ping:sort==='sessions'?b.sessions-a.sessions:sort==='speed'?b.speed-a.speed:qualityScore(b)-qualityScore(a));$('server-count').textContent=servers.length.toLocaleString('ru-RU');$('shown-count').textContent=list.length.toLocaleString('ru-RU');$('country-count').textContent=gameMaps.length;
+function render(){const term=$('search').value.trim().toLowerCase(),operation=$('country').value,sort=$('sort').value;let list=servers.filter(s=>(!operation||s.cc===operation)&&(!term||`${s.country} ${s.ip} ${s.host}`.toLowerCase().includes(term)));list=serverEngine.rank(list,sort);$('server-count').textContent=servers.length.toLocaleString('ru-RU');$('shown-count').textContent=list.length.toLocaleString('ru-RU');$('country-count').textContent=new Set(servers.map(s=>s.cc)).size.toLocaleString('ru-RU');
   if(!list.length){$('server-list').innerHTML='<div class="empty">НЕТ УЗЛОВ ПО ЭТИМ ФИЛЬТРАМ</div>';return;}
   $('server-list').innerHTML=list.slice(0,100).map((s,i)=>`<article class="server-card"><div class="map-thumb" role="img" aria-label="Карта ${mapForCountry(s.cc).name}" style="--map-image:url(&quot;${mapForCountry(s.cc).image}&quot;)"><span>${mapForCountry(s.cc).name}</span></div><div class="server-country"><strong>${mapForCountry(s.cc).name}</strong><small>СЕТЕВОЙ УЗЕЛ · ${escapeHtml(s.ip)} · ${escapeHtml(s.host)}</small></div><div class="metric"><b class="${s.ping<100?'good':s.ping>250?'bad':''}">${s.ping} мс</b><small>ПИНГ · ${s.sessions} СЕССИЙ</small></div><div class="metric"><b>${fmtSpeed(s.speed)}</b><small>СКОРОСТЬ ЛИНИИ</small></div><div class="metric"><b>${fmtUptime(s.uptime)}</b><small>АПТАЙМ УЗЛА</small></div><button class="connect-btn" data-index="${servers.indexOf(s)}">${window.calibrNative?.isDesktop?'ПОДКЛЮЧИТЬ':window.calibrAndroid?'ИМПОРТ':'ВЫБРАТЬ ↗'}</button></article>`).join('');
   document.querySelectorAll('.connect-btn').forEach(btn=>btn.addEventListener('click',()=>window.calibrNative?.isDesktop?connectNative(servers[+btn.dataset.index]):prepareProfile(servers[+btn.dataset.index])));
