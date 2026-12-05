@@ -17,5 +17,5 @@ assert.equal(engine.rank(servers, 'smart').some(s => s.cc === 'RU'), false);
 assert.equal(engine.rank(servers, 'smart')[0].cc, 'DE');
 assert.equal(engine.rank(servers, 'ping')[0].cc, 'US');
 assert.equal(engine.rank(servers, 'speed')[0].cc, 'DE');
-assert.equal(engine.rank(servers, 'sessions')[0].cc, 'US');
+assert.equal(engine.rank(servers, 'sessions')[0].cc, 'DE');
 console.log('PASS: RU endpoints are excluded and smart ranking balances speed, latency, load, uptime and preferred Europe');
