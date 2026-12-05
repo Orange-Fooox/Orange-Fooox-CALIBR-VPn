@@ -9,7 +9,7 @@ The Windows installer bundles the official OpenVPN Community MSI:
 - Official source repository: https://github.com/OpenVPN/openvpn
 - Official release/source archive: https://build.openvpn.net/downloads/releases/openvpn-2.7.10.tar.gz
 - Build and packaging scripts: https://github.com/OpenVPN/openvpn-build
-- License: GNU General Public License version 2 (GPL-2.0)
+- License: GNU General Public License version 2 (GPL-2.0)\n- GPL text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 
 OpenVPN is a separate third-party component. It is not authored by the CALIBR VPN project. Its copyright and license notices are retained by the upstream project. The MSI is downloaded from the official OpenVPN distribution server by the Windows CI workflow and the official OpenVPN GPG signature is checked before packaging.
 
