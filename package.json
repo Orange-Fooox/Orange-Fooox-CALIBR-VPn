@@ -36,6 +36,10 @@
       {
         "from": "vendor/windows/openvpn-2.7.10.tar.gz",
         "to": "openvpn/openvpn-2.7.10-source.tar.gz"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "licenses/THIRD_PARTY_NOTICES.md"
       }
     ],
     "win": {
