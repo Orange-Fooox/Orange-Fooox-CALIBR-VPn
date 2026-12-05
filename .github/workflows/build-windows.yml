@@ -75,6 +75,19 @@ jobs:
           if (-not (Test-Path $source) -or (Get-Item $source).Length -lt 100000) { throw 'OpenVPN source archive artifact is missing or truncated.' }
           Get-FileHash -Algorithm SHA256 $msi
           Get-FileHash -Algorithm SHA256 $source
+      - name: Smoke-test official OpenVPN MSI installation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = (Resolve-Path 'vendor/windows/OpenVPN-2.7.10-I001-amd64.msi').Path
+          $install = Start-Process -FilePath msiexec.exe -ArgumentList @('/i', $msi, '/qn', '/norestart') -Wait -PassThru
+          if ($install.ExitCode -notin @(0, 3010)) { throw "OpenVPN MSI installation failed with code $($install.ExitCode)" }
+          $exe = Join-Path $env:ProgramFiles 'OpenVPN\bin\openvpn.exe'
+          if (-not (Test-Path $exe)) { throw "OpenVPN executable not found after MSI install: $exe" }
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled OpenVPN executable failed its version smoke test.' }
+          $uninstall = Start-Process -FilePath msiexec.exe -ArgumentList @('/x', $msi, '/qn', '/norestart') -Wait -PassThru
+          if ($uninstall.ExitCode -notin @(0, 1605, 3010)) { throw "OpenVPN MSI cleanup failed with code $($uninstall.ExitCode)" }
       - run: npm install
       - run: node --check app.js
       - run: node --check electron/main.cjs
