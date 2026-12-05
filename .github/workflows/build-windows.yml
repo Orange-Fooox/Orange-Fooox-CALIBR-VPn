@@ -115,3 +115,23 @@ jobs:
           name: calibr-vpn-windows-installer
           path: dist/*.exe
           if-no-files-found: error
+  capture-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download official map images
+        run: node scripts/download-map-assets.js
+      - name: Install Playwright
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Capture real app UI screenshot with sample server data
+        run: node scripts/capture-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calibr-vpn-ui-screenshot
+          path: artifacts/calibr-vpn-preview.png
+          if-no-files-found: error
