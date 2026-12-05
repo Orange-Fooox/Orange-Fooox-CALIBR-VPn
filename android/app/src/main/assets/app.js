@@ -1,11 +1,38 @@
 const API_URL = 'https://www.vpngate.net/api/iphone/';
+const serverEngine = window.CalibrServerEngine;
 let androidRequestId = 0;
 window.__calibrAndroidResult = (id, result) => { const pending = window.__calibrAndroidPending?.[id]; if (!pending) return; delete window.__calibrAndroidPending[id]; result.ok ? pending.resolve(result.data) : pending.reject(new Error(result.error || 'Ошибка Android-клиента')); };
 window.__calibrAndroidPending = {};
 function androidGetServers(){ return new Promise((resolve,reject)=>{ const id=String(++androidRequestId); window.__calibrAndroidPending[id]={resolve,reject}; window.calibrAndroid.getServers(id); }); }
 const $ = (id) => document.getElementById(id);
 let servers = [];
+let serverCacheAt = 0;
+let serverRefreshPromise = null;
 let deferredInstall = null;
+const SERVER_CACHE_TTL = 90_000;
+const PREFERRED_COUNTRIES = ['DE','NL','FR','GB','CH','SE'];
+function isRussianServer(server) {
+  const cc = String(server?.cc || '').trim().toUpperCase();
+  const country = String(server?.country || '').trim().toLowerCase();
+  return cc === 'RU' || /^(russia|russian federation|россия|российская федерация)$/.test(country);
+}
+function qualityScore(server) {
+  const ping = Math.max(1, Number(server.ping) || 9999);
+  const speed = Math.max(0, Number(server.speed) || 0);
+  const uptime = Math.max(0, Number(server.uptime) || 0);
+  const sessions = Math.max(0, Number(server.sessions) || 0);
+  return serverEngine.score(server);
+}
+function normalizeServerList(list) {
+  const seen = new Set();
+  return serverEngine.filterAllowed(list).filter(s => {
+    if (!s || !s.ip || isRussianServer(s) || !serverEngine.isAllowed(s)) return false;
+    const key = String(s.ip);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 const gameMaps = [
   {name:'КОСМОДРОМ', subtitle:'АРХИПЕЛАГ ИСВЕРДЕН · ПУСКОВАЯ ПЛОЩАДКА', image:'assets/maps/cosmodrome.jpg'},
   {name:'ЗАМЁРЗШИЙ ГОРОД', subtitle:'АРХИПЕЛАГ ИСВЕРДЕН · СЕВЕРНЫЙ ПОСЁЛОК', image:'assets/maps/frozen-city.jpg'},
@@ -35,27 +62,37 @@ function parseCsv(text){
   return lines.slice(headerIndex+1).map(line=>{
     const values=parseCsvLine(line); const row={}; headers.forEach((h,i)=>row[h]=values[i]??'');
     return {host:row.HostName,ip:row.IP,country:row.CountryLong,cc:row.CountryShort,ping:+row.Ping||0,speed:+row.Speed||0,sessions:+row.NumVpnSessions||0,uptime:+row.Uptime||0,config:row.OpenVPN_ConfigData_Base64||''};
-  }).filter(s=>s.ip && s.country && s.config && s.ping>0);
+  }).filter(s=>s.ip && s.country && s.config && s.ping>0 && serverEngine.isAllowed(s) && !isRussianServer(s));
 }
 function parseCsvLine(line){let out=[],v='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){v+='"';i++;}else if(c==='"'){q=!q;}else if(c===','&&!q){out.push(v);v='';}else v+=c;}out.push(v);return out;}
 function setStatus(text,ok=false){$('api-status').textContent=text;$('api-status').previousElementSibling.style.background=ok?'var(--green)':'var(--red)';}
 async function loadServers(){
+  if (servers.length && Date.now() - serverCacheAt < SERVER_CACHE_TTL) {
+    render();
+    $('message').style.display='none';
+    setStatus('КЭШ КАТАЛОГА · ОБНОВЛЕНИЕ',true);
+  }
+  if (serverRefreshPromise) return serverRefreshPromise;
+  serverRefreshPromise = (async () => {
   $('refresh').disabled=true;$('refresh').textContent='ЗАГРУЗКА…';$('message').className='message';$('message').textContent='ЗАПРАШИВАЕМ ПУБЛИЧНЫЙ КАТАЛОГ VPN GATE…';
   try{
-    const data = window.calibrNative?.isDesktop ? await window.calibrNative.getServers() : window.calibrAndroid ? await androidGetServers() : await (async()=>{const res=await fetch(API_URL,{cache:'no-store'});if(!res.ok)throw new Error(`Сервис вернул HTTP ${res.status}`);return parseCsv(await res.text());})();
+    const data = window.calibrNative?.isDesktop ? await window.calibrNative.getServers() : window.calibrAndroid ? await androidGetServers() : await (async()=>{const res=await fetch(API_URL,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw new Error(`Сервис вернул HTTP ${res.status}`);return parseCsv(await res.text());})();
     if(!data.length)throw new Error('Список серверов пуст. Попробуй обновить позже.');
-    servers=data;populateCountries();render();setStatus('КАТАЛОГ ОБНОВЛЁН',true);$('updated-at').textContent=`ОБНОВЛЕНО ${new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;$('message').style.display='none';
+    servers=normalizeServerList(data);serverCacheAt=Date.now();populateCountries();render();setStatus('КАТАЛОГ ОБНОВЛЁН',true);$('updated-at').textContent=`ОБНОВЛЕНО ${new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;$('message').style.display='none';
   }catch(err){setStatus('НЕТ ДОСТУПА К API');$('message').className='message error';$('message').innerHTML=`НЕ УДАЛОСЬ ПОЛУЧИТЬ СПИСОК: ${escapeHtml(err.message)}<br><br>Возможно, браузер блокирует запрос к API. Открой <a href="https://www.vpngate.net/en/" target="_blank" rel="noopener">официальный список VPN Gate</a> или попробуй позже.`;}
-  finally{$('refresh').disabled=false;$('refresh').innerHTML='<span>↻</span> ОБНОВИТЬ';}
+  finally{$('refresh').disabled=false;$('refresh').innerHTML='<span>↻</span> ОБНОВИТЬ';serverRefreshPromise=null;}
+  })();
+  return serverRefreshPromise;
 }
-function populateCountries(){const sel=$('country'),old=sel.value;sel.innerHTML='<option value="">ВСЕ КАРТЫ</option>'+gameMaps.map(m=>`<option value="${escapeAttr(m.name)}">${escapeHtml(m.name)}</option>`).join('');sel.value=old;}
-function render(){const term=$('search').value.trim().toLowerCase(),operation=$('country').value,sort=$('sort').value;let list=servers.filter(s=>(!operation||mapForCountry(s.cc).name===operation)&&(!term||`${mapForCountry(s.cc).name} ${s.ip} ${s.host}`.toLowerCase().includes(term)));list.sort((a,b)=>sort==='ping'?a.ping-b.ping:sort==='sessions'?b.sessions-a.sessions:b.speed-a.speed);$('server-count').textContent=servers.length.toLocaleString('ru-RU');$('shown-count').textContent=list.length.toLocaleString('ru-RU');$('country-count').textContent=gameMaps.length;
+function populateCountries(){const sel=$('country'),old=sel.value;const countries=[...new Map(servers.map(s=>[s.cc,{cc:s.cc,name:s.country}])).values()].sort((a,b)=>a.name.localeCompare(b.name,'ru'));sel.innerHTML='<option value="">ВСЕ СТРАНЫ</option>'+countries.map(c=>`<option value="${escapeAttr(c.cc)}">${escapeHtml(c.name)}</option>`).join('');sel.value=countries.some(c=>c.cc===old)?old:'';}
+function render(){const term=$('search').value.trim().toLowerCase(),operation=$('country').value,sort=$('sort').value;let list=servers.filter(s=>(!operation||s.cc===operation)&&(!term||`${s.country} ${s.ip} ${s.host}`.toLowerCase().includes(term)));list=serverEngine.rank(list,sort);$('server-count').textContent=servers.length.toLocaleString('ru-RU');$('shown-count').textContent=list.length.toLocaleString('ru-RU');$('country-count').textContent=new Set(servers.map(s=>s.cc)).size.toLocaleString('ru-RU');
   if(!list.length){$('server-list').innerHTML='<div class="empty">НЕТ УЗЛОВ ПО ЭТИМ ФИЛЬТРАМ</div>';return;}
   $('server-list').innerHTML=list.slice(0,100).map((s,i)=>`<article class="server-card"><div class="map-thumb" role="img" aria-label="Карта ${mapForCountry(s.cc).name}" style="--map-image:url(&quot;${mapForCountry(s.cc).image}&quot;)"><span>${mapForCountry(s.cc).name}</span></div><div class="server-country"><strong>${mapForCountry(s.cc).name}</strong><small>СЕТЕВОЙ УЗЕЛ · ${escapeHtml(s.ip)} · ${escapeHtml(s.host)}</small></div><div class="metric"><b class="${s.ping<100?'good':s.ping>250?'bad':''}">${s.ping} мс</b><small>ПИНГ · ${s.sessions} СЕССИЙ</small></div><div class="metric"><b>${fmtSpeed(s.speed)}</b><small>СКОРОСТЬ ЛИНИИ</small></div><div class="metric"><b>${fmtUptime(s.uptime)}</b><small>АПТАЙМ УЗЛА</small></div><button class="connect-btn" data-index="${servers.indexOf(s)}">${window.calibrNative?.isDesktop?'ПОДКЛЮЧИТЬ':window.calibrAndroid?'ИМПОРТ':'ВЫБРАТЬ ↗'}</button></article>`).join('');
   document.querySelectorAll('.connect-btn').forEach(btn=>btn.addEventListener('click',()=>window.calibrNative?.isDesktop?connectNative(servers[+btn.dataset.index]):prepareProfile(servers[+btn.dataset.index])));
 }
 function decodeBase64Utf8(input){const bin=atob(input);const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes);}
 function safeProfile(server){
+  if (isRussianServer(server)) throw new Error('Российские VPN-узлы отключены в настройках КАЛИБР VPN.');
   const raw=decodeBase64Utf8(server.config).replace(/^\uFEFF/,'');
   const lines=raw.split(/\r?\n/);
   const allowedDirectives=new Set(['client','dev','proto','remote','resolv-retry','nobind','persist-key','persist-tun','cipher','data-ciphers','auth','verb','remote-cert-tls','key-direction','tls-version-min','explicit-exit-notify','pull-filter','redirect-gateway','route-nopull','tun-mtu','mssfix','auth-nocache','connect-retry','connect-timeout','remote-random','float','fast-io']);
