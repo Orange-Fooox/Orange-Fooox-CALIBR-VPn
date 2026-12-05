@@ -21,23 +21,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Download official OpenVPN Community MSI
+      - name: Download and verify official OpenVPN Community package and source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path vendor/windows | Out-Null
-          $url = 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi'
-          $file = 'vendor/windows/OpenVPN-2.7.10-I001-amd64.msi'
-          Invoke-WebRequest -Uri $url -OutFile $file
-          $signature = Get-AuthenticodeSignature -FilePath $file
-          if ($signature.Status -ne 'Valid') {
-            throw "OpenVPN MSI signature is not valid: $($signature.Status)"
-          }
-          if ($signature.SignerCertificate.Subject -notmatch 'OpenVPN') {
-            throw "Unexpected MSI signer: $($signature.SignerCertificate.Subject)"
-          }
-          Get-FileHash -Algorithm SHA256 $file | Format-List
-          Write-Host "Verified signed OpenVPN MSI: $($signature.SignerCertificate.Subject)"
+          choco install gnupg --no-progress -y
+          $env:PATH += ';C:\Program Files (x86)\GnuPG\bin;C:\Program Files\GnuPG\bin'
+          $fingerprint = 'F554A3687412CFFEBDEFE0A312F5F7B42F2B01E7'
+          Invoke-WebRequest -Uri "https://keys.openpgp.org/vks/v1/by-fingerprint/$fingerprint" -OutFile vendor/windows/openvpn-security-key.asc
+          gpg --batch --import vendor/windows/openvpn-security-key.asc
+          if ($LASTEXITCODE -ne 0) { throw 'Could not import the pinned OpenVPN release signing key.' }
+          $actualFingerprint = (gpg --with-colons --fingerprint | Select-String '^fpr:' | Select-Object -First 1).ToString().Split(':')[9]
+          if ($actualFingerprint -ne $fingerprint) { throw "Unexpected OpenVPN signing key fingerprint: $actualFingerprint" }
+          $msi = 'vendor/windows/OpenVPN-2.7.10-I001-amd64.msi'
+          $sig = "$msi.asc"
+          $source = 'vendor/windows/openvpn-2.7.10.tar.gz'
+          $sourceSig = "$source.asc"
+          Invoke-WebRequest -Uri 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi' -OutFile $msi
+          Invoke-WebRequest -Uri 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi.asc' -OutFile $sig
+          Invoke-WebRequest -Uri 'https://build.openvpn.net/downloads/releases/openvpn-2.7.10.tar.gz' -OutFile $source
+          Invoke-WebRequest -Uri 'https://build.openvpn.net/downloads/releases/openvpn-2.7.10.tar.gz.asc' -OutFile $sourceSig
+          gpg --batch --verify $sig $msi
+          if ($LASTEXITCODE -ne 0) { throw 'OpenVPN MSI GPG signature verification failed.' }
+          gpg --batch --verify $sourceSig $source
+          if ($LASTEXITCODE -ne 0) { throw 'OpenVPN source archive GPG signature verification failed.' }
+          Get-FileHash -Algorithm SHA256 $msi
+          Get-FileHash -Algorithm SHA256 $source
       - run: npm install
       - run: node --check app.js
       - run: node --check electron/main.cjs
