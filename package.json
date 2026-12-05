@@ -24,6 +24,7 @@
     "files": [
       "index.html",
       "app.js",
+      "server-engine.js",
       "styles.css",
       "assets/**/*",
       "electron/**/*",
