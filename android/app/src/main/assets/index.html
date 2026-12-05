@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1A1D22">
+  <meta name="description" content="КАЛИБР VPN — отдельный клиент для выбора публичных VPN-узлов VPN Gate.">
+  <title>ВПН</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-frame">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="КАЛИБР VPN — главная">
+        <img class="caliber-logo" src="https://playcaliber.com/s/img/logo_white.79ec9dada16c.svg" alt="CALIBER" onerror="this.style.display='none'">
+        <span class="brand-divider"></span>
+        <span class="brand-vpn">ВПН</span>
+      </a>
+      <div class="topbar-right">
+        <div class="network-indicator"><span class="live-dot"></span><span id="api-status">СЕТЬ НЕ ПРОВЕРЕНА</span></div>
+        <button id="install-btn" class="install-btn hidden" type="button">УСТАНОВИТЬ</button>
+        <span class="build-tag">FIELD SYSTEM <b>01</b></span>
+      </div>
+    </header>
+    <main id="top">
+      <section class="hero-panel">
+        <div class="hero-art" aria-hidden="true"></div>
+        <div class="hero-map-caption"><span class="hero-map-eyebrow">ТЕАТР БОЕВЫХ ДЕЙСТВИЙ</span><strong id="hero-map-name">КОСМОДРОМ</strong><span id="hero-map-subtitle">АРХИПЕЛАГ ИСВЕРДЕН · ПАНОРАМНЫЙ ОБЗОР</span></div>
+        <div class="hero-scrim"></div>
+        <div class="hero-content">
+          <div class="mission-line"><span class="mission-mark"></span> СЕТЕВОЙ ДОСТУП <span class="mission-slash">/</span> VPN GATE</div>
+          <div class="hero-title-wrap">
+            <div class="hero-kicker">ОПЕРАЦИЯ: СМЕНА МАРШРУТА</div>
+            <h1>ВЫБЕРИ<br><span>ТОЧКУ ВЫХОДА</span></h1>
+            <p class="hero-copy">Подключение через публичные узлы VPN Gate. Выбери регион, оцени параметры соединения и подготовь профиль для защищённого туннеля.</p>
+          </div>
+          <div class="hero-bottomline"><span><i class="tiny-square"></i> СИСТЕМА ГОТОВА К ПОИСКУ</span><span>КАЛИБР VPN <b>·</b> НЕЗАВИСИМЫЙ КЛИЕНТ</span></div>
+        </div>
+        <aside class="ops-card">
+          <div class="ops-card-head"><span>СЕТЕВАЯ ОБСТАНОВКА</span><span class="corner-code">OPS / 01</span></div>
+          <div class="ops-count" id="server-count">—</div>
+          <div class="ops-label">УЗЛОВ В КАТАЛОГЕ</div>
+          <div class="ops-meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="ops-card-foot"><span id="updated-at">ОЖИДАНИЕ ДАННЫХ</span><b>VPNGATE API</b></div>
+        </aside>
+        <div class="hero-index">01 <span>/</span> 03</div>
+      </section>
+      <section id="native-status" class="connection-panel" aria-live="polite">
+        <div class="connection-left"><span id="vpn-state-dot" class="live-dot"></span><div class="connection-symbol"><span></span><span></span><span></span></div><div><small>СОСТОЯНИЕ ПОДКЛЮЧЕНИЯ</small><strong id="vpn-state">НЕ ПОДКЛЮЧЕНО</strong></div></div>
+        <div class="connection-mid"><span class="connection-label">ПРОТОКОЛ</span><b>OPENVPN</b><span class="connection-separator"></span><span class="connection-label">ШИФРОВАНИЕ</span><b>ЗАВИСИТ ОТ ПРОФИЛЯ</b></div>
+        <button id="disconnect-btn" class="disconnect-btn" type="button" disabled><span>×</span> РАЗОРВАТЬ СЕАНС</button>
+      </section>
+      <section class="control-section">
+        <div class="section-title-row"><div><div class="section-kicker">КОМАНДНЫЙ ИНТЕРФЕЙС <span>02</span></div><h2>ВЫБОР СЕРВЕРА</h2></div><div class="section-side-note"><span class="status-pip"></span> ПУБЛИЧНЫЕ УЗЛЫ <b>·</b> ОБНОВЛЯЕМЫЙ СПИСОК</div></div>
+        <section class="toolbar" aria-label="Фильтры серверов">
+          <label class="search-box"><span class="search-icon">⌕</span><span class="field-stack"><small>ПОИСК</small><input id="search" type="search" placeholder="СТРАНА / IP / HOST" autocomplete="off"></span></label>
+          <label class="select-wrap"><small>РЕГИОН ОПЕРАЦИИ</small><select id="country"><option value="">ВСЕ СТРАНЫ</option></select></label>
+          <label class="select-wrap"><small>ПРИОРИТЕТ</small><select id="sort"><option value="speed">СКОРОСТЬ · ВЫШЕ</option><option value="ping">ЗАДЕРЖКА · НИЖЕ</option><option value="sessions">СЕССИИ · БОЛЬШЕ</option></select></label>
+          <button id="refresh" class="refresh-btn" type="button"><span>↻</span> СКАНИРОВАТЬ</button>
+        </section>
+        <div class="stats-strip">
+          <div><small>НАЙДЕНО УЗЛОВ</small><b id="shown-count">—</b></div><div><small>ДОСТУПНО РЕГИОНОВ</small><b id="country-count">—</b></div><div><small>ПРОТОКОЛ</small><b>OPENVPN</b></div><div><small>СТОИМОСТЬ ДОСТУПА</small><b class="accent-text">0 ₽</b></div><div class="stats-footnote">ДАННЫЕ МОГУТ МЕНЯТЬСЯ В РЕАЛЬНОМ ВРЕМЕНИ</div>
+        </div>
+      </section>
+      <section class="server-section">
+        <div class="list-heading"><div><span class="section-kicker">КАТАЛОГ ПОДКЛЮЧЕНИЙ <span>03</span></span><h2>АКТИВНЫЕ МАРШРУТЫ</h2></div><div class="list-legend"><span><i class="legend-green"></i> НИЗКАЯ ЗАДЕРЖКА</span><span><i class="legend-yellow"></i> СРЕДНЯЯ</span><span><i class="legend-red"></i> ВЫСОКАЯ</span></div></div>
+        <div class="list-columns"><span>РЕГИОН / АДРЕС</span><span>ЗАДЕРЖКА</span><span>СКОРОСТЬ</span><span>АПТАЙМ</span><span>ДЕЙСТВИЕ</span></div>
+        <div id="message" class="message"><span class="loader-mark"></span> ЗАГРУЗКА КАТАЛОГА VPN GATE…</div>
+        <div id="server-list" class="server-list" aria-live="polite"></div>
+      </section>
+      <section class="intel-grid">
+        <article class="intel-card"><div class="intel-top"><span>ПРОТОКОЛ / 01</span><b>OPENVPN</b></div><h3>ПОДГОТОВКА ПРОФИЛЯ</h3><p>Клиент формирует конфигурацию выбранного узла. В Windows подключение запускается через установленный OpenVPN Community, на Android профиль открывается в OpenVPN Connect.</p><div class="intel-line"></div></article>
+        <article class="intel-card intel-warning"><div class="intel-top"><span>ПРЕДУПРЕЖДЕНИЕ / 02</span><b>SECURITY</b></div><h3>ПУБЛИЧНАЯ ИНФРАСТРУКТУРА</h3><p>Узлы предоставлены добровольцами. Оператор может собирать метаданные и видеть незашифрованный трафик. Используй HTTPS и не передавай через такие узлы конфиденциальную информацию.</p><div class="intel-line"></div></article>
+      </section>
+    </main>
+    <footer class="footer"><div class="footer-brand"><img src="https://playcaliber.com/s/img/logo_white.79ec9dada16c.svg" alt="CALIBER" onerror="this.style.display='none'"><span>ВПН</span></div><span class="footer-disclaimer">НЕОФИЦИАЛЬНЫЙ ПРОЕКТ. НЕ АФФИЛИРОВАН С CALIBER ИЛИ VPN GATE.</span><a href="https://www.vpngate.net/en/" target="_blank" rel="noopener">ИСТОЧНИК VPN GATE ↗</a></footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
