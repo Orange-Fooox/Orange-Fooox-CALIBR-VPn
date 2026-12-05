@@ -6,6 +6,8 @@ const { spawn } = require('node:child_process');
 const https = require('node:https');
 const API = 'https://www.vpngate.net/api/iphone/';
 let win, vpnTimer = null, vpnMonitor = null, vpnProfileName = null, vpnGuiPath = null;
+let serverCache = null, serverCacheAt = 0, serverFetchInFlight = null;
+const SERVER_CACHE_TTL_MS = 90_000;
 let status = { connected: false, state: 'disconnected', message: 'НЕ ПОДКЛЮЧЕНО' };
 function createWindow() {
   win = new BrowserWindow({ width: 1280, height: 850, minWidth: 900, minHeight: 650, backgroundColor: '#1A1D22', title: 'ВПН', icon: path.join(__dirname, '..', 'assets', 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -13,16 +15,22 @@ function createWindow() {
 }
 function emitStatus(next) { status = { ...status, ...next }; if (win && !win.isDestroyed()) win.webContents.send('vpn:status-event', status); }
 function httpsGet(url) { return new Promise((resolve, reject) => {
-  const req = https.get(url, { headers: { 'User-Agent': 'CALIBR-VPN/0.3' }, timeout: 20000 }, res => {
+  const req = https.get(url, { headers: { 'User-Agent': 'CALIBR-VPN/0.3' }, timeout: 12000 }, res => {
     if (res.statusCode !== 200) { res.resume(); return reject(new Error(`VPN Gate HTTP ${res.statusCode}`)); }
     let data = ''; let bytes = 0; res.setEncoding('utf8');
-    res.on('data', chunk => { bytes += Buffer.byteLength(chunk); if (bytes > 20 * 1024 * 1024) { req.destroy(new Error('Ответ VPN Gate слишком большой.')); return; } data += chunk; });
+    res.on('data', chunk => { bytes += Buffer.byteLength(chunk); if (bytes > 8 * 1024 * 1024) { req.destroy(new Error('Ответ VPN Gate слишком большой.')); return; } data += chunk; });
     res.on('end', () => resolve(data));
   });
   req.on('error', reject); req.on('timeout', () => req.destroy(new Error('Тайм-аут VPN Gate API')));
 }); }
+function isRussianServer(server) {
+  const cc = String(server?.cc || '').trim().toUpperCase();
+  const country = String(server?.country || '').trim().toLowerCase();
+  return cc === 'RU' || /^(russia|russian federation|россия|российская федерация)$/.test(country);
+}
 function validateServerRecord(server) {
   if (!server || typeof server !== 'object') throw new Error('Некорректные данные сервера.');
+  if (isRussianServer(server)) throw new Error('Российские VPN-узлы отключены в КАЛИБР VPN.');
   if (!/^(?:[A-Z]{2})$/.test(String(server.cc || ''))) throw new Error('Некорректный код страны.');
   if (!/^(?=.{1,253}$)[a-zA-Z0-9.-]+$/.test(String(server.host || ''))) throw new Error('Некорректное имя узла.');
   if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(String(server.ip || '')) || server.ip.split('.').some(n => Number(n) > 255)) throw new Error('Некорректный IP-адрес узла.');
@@ -30,8 +38,20 @@ function validateServerRecord(server) {
   if (!server.country || String(server.country).length > 80) throw new Error('Некорректное название страны.');
 }
 function parseCsvLine(line) { let out=[], v='', q=false; for(let i=0;i<line.length;i++){const c=line[i]; if(c==='"' && line[i+1]==='"' && q){v+='"';i++;} else if(c==='"') q=!q; else if(c===','&&!q){out.push(v);v='';} else v+=c;} out.push(v); return out; }
-function parseCsv(text) { const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean); const hi=lines.findIndex(x=>x.startsWith('#HostName,')||x.startsWith('HostName,')); if(hi<0) throw new Error('Неизвестный формат VPN Gate API'); const headers=parseCsvLine(lines[hi].replace(/^#/,'')); return lines.slice(hi+1).filter(x=>!x.startsWith('*')&&!x.startsWith('#')).map(line=>{const vals=parseCsvLine(line),r={};headers.forEach((h,i)=>r[h]=vals[i]||'');return {host:r.HostName,ip:r.IP,country:r.CountryLong,cc:r.CountryShort,ping:+r.Ping||0,speed:+r.Speed||0,sessions:+r.NumVpnSessions||0,uptime:+r.Uptime||0,config:r.OpenVPN_ConfigData_Base64||''};}).filter(s=>s.ip&&s.country&&s.config&&s.ping>0); }
-ipcMain.handle('vpn:get-servers', async () => parseCsv(await httpsGet(API)));
+function parseCsv(text) { const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean); const hi=lines.findIndex(x=>x.startsWith('#HostName,')||x.startsWith('HostName,')); if(hi<0) throw new Error('Неизвестный формат VPN Gate API'); const headers=parseCsvLine(lines[hi].replace(/^#/,'')); return lines.slice(hi+1).filter(x=>!x.startsWith('*')&&!x.startsWith('#')).map(line=>{const vals=parseCsvLine(line),r={};headers.forEach((h,i)=>r[h]=vals[i]||'');return {host:r.HostName,ip:r.IP,country:r.CountryLong,cc:r.CountryShort,ping:+r.Ping||0,speed:+r.Speed||0,sessions:+r.NumVpnSessions||0,uptime:+r.Uptime||0,config:r.OpenVPN_ConfigData_Base64||''};}).filter(s=>s.ip&&s.country&&s.config&&s.ping>0&&!isRussianServer(s)); }
+ipcMain.removeHandler('vpn:get-servers');
+ipcMain.handle('vpn:get-servers', async () => {
+  if (serverCache && Date.now() - serverCacheAt < SERVER_CACHE_TTL_MS) return serverCache;
+  if (serverFetchInFlight) return serverFetchInFlight;
+  serverFetchInFlight = (async () => {
+    const fresh = parseCsv(await httpsGet(API));
+    if (!fresh.length) throw new Error('VPN Gate не вернул подходящих серверов.');
+    serverCache = fresh; serverCacheAt = Date.now();
+    return fresh;
+  })();
+  try { return await serverFetchInFlight; }
+  finally { serverFetchInFlight = null; }
+});
 function decodeProfile(server) {
   validateServerRecord(server);
   const raw=Buffer.from(server.config,'base64').toString('utf8').replace(/^\uFEFF/,''); const lines=raw.split(/\r?\n/), out=[]; let remote=false, inline=false;
@@ -63,7 +83,7 @@ ipcMain.handle('vpn:connect', async (_e, server) => {
   vpnMonitor=setInterval(()=>{if(vpnProfileName!==profileName)return;let log='';try{log=fs.readFileSync(logPath,'utf8').slice(-30000);}catch{return;}
     if(log.includes('Initialization Sequence Completed')){stopVpnWatch();emitStatus({connected:true,state:'connected',message:`ПОДКЛЮЧЕНО · ${server.country.toUpperCase()}`});}
     else if(/AUTH_FAILED|TLS Error|Connection refused|Exiting due to fatal error|Options error|All TAP-Windows adapters on this system are currently in use/i.test(log)){stopVpnWatch();vpnProfileName=null;emitStatus({connected:false,state:'error',message:'ОШИБКА ПОДКЛЮЧЕНИЯ · ПОПРОБУЙ ДРУГОЙ УЗЕЛ'});}
-  },700);
+  },1200);
   return {ok:true};
 });
 ipcMain.handle('vpn:disconnect', async()=>{const name=vpnProfileName;if(!name){emitStatus({connected:false,state:'disconnected',message:'НЕ ПОДКЛЮЧЕНО'});return {ok:true};}stopVpnWatch();emitStatus({connected:false,state:'disconnecting',message:'РАЗРЫВ СОЕДИНЕНИЯ…'});try{await runOpenVpnGui(['--command','disconnect',name]);vpnProfileName=null;emitStatus({connected:false,state:'disconnected',message:'ОТКЛЮЧЕНО'});return {ok:true};}catch(e){emitStatus({connected:false,state:'error',message:'НЕ УДАЛОСЬ ОТПРАВИТЬ КОМАНДУ ОТКЛЮЧЕНИЯ'});throw e;}});
