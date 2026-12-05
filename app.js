@@ -26,7 +26,7 @@ function qualityScore(server) {
 function normalizeServerList(list) {
   const seen = new Set();
   return serverEngine.filterAllowed(list).filter(s => {
-    if (!s || !s.ip || isRussianServer(s)) return false;
+    if (!s || !s.ip || isRussianServer(s) || !serverEngine.isAllowed(s)) return false;
     const key = String(s.ip);
     if (seen.has(key)) return false;
     seen.add(key);
@@ -62,7 +62,7 @@ function parseCsv(text){
   return lines.slice(headerIndex+1).map(line=>{
     const values=parseCsvLine(line); const row={}; headers.forEach((h,i)=>row[h]=values[i]??'');
     return {host:row.HostName,ip:row.IP,country:row.CountryLong,cc:row.CountryShort,ping:+row.Ping||0,speed:+row.Speed||0,sessions:+row.NumVpnSessions||0,uptime:+row.Uptime||0,config:row.OpenVPN_ConfigData_Base64||''};
-  }).filter(s=>s.ip && s.country && s.config && s.ping>0 && serverEngine.isAllowed(s));
+  }).filter(s=>s.ip && s.country && s.config && s.ping>0 && serverEngine.isAllowed(s) && !isRussianServer(s));
 }
 function parseCsvLine(line){let out=[],v='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){v+='"';i++;}else if(c==='"'){q=!q;}else if(c===','&&!q){out.push(v);v='';}else v+=c;}out.push(v);return out;}
 function setStatus(text,ok=false){$('api-status').textContent=text;$('api-status').previousElementSibling.style.background=ok?'var(--green)':'var(--red)';}
@@ -76,7 +76,7 @@ async function loadServers(){
   serverRefreshPromise = (async () => {
   $('refresh').disabled=true;$('refresh').textContent='ЗАГРУЗКА…';$('message').className='message';$('message').textContent='ЗАПРАШИВАЕМ ПУБЛИЧНЫЙ КАТАЛОГ VPN GATE…';
   try{
-    const data = window.calibrNative?.isDesktop ? await window.calibrNative.getServers() : window.calibrAndroid ? await androidGetServers() : await (async()=>{const res=await fetch(API_URL,{cache:'no-store'});if(!res.ok)throw new Error(`Сервис вернул HTTP ${res.status}`);return parseCsv(await res.text());})();
+    const data = window.calibrNative?.isDesktop ? await window.calibrNative.getServers() : window.calibrAndroid ? await androidGetServers() : await (async()=>{const res=await fetch(API_URL,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw new Error(`Сервис вернул HTTP ${res.status}`);return parseCsv(await res.text());})();
     if(!data.length)throw new Error('Список серверов пуст. Попробуй обновить позже.');
     servers=normalizeServerList(data);serverCacheAt=Date.now();populateCountries();render();setStatus('КАТАЛОГ ОБНОВЛЁН',true);$('updated-at').textContent=`ОБНОВЛЕНО ${new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;$('message').style.display='none';
   }catch(err){setStatus('НЕТ ДОСТУПА К API');$('message').className='message error';$('message').innerHTML=`НЕ УДАЛОСЬ ПОЛУЧИТЬ СПИСОК: ${escapeHtml(err.message)}<br><br>Возможно, браузер блокирует запрос к API. Открой <a href="https://www.vpngate.net/en/" target="_blank" rel="noopener">официальный список VPN Gate</a> или попробуй позже.`;}
