@@ -17,15 +17,33 @@
   "build": {
     "appId": "net.calibrvpn.client",
     "productName": "ВПН",
-    "directories": {"output": "dist"},
-    "files": ["index.html","app.js","styles.css","assets/**/*","electron/**/*","manifest.webmanifest"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "app.js",
+      "styles.css",
+      "assets/**/*",
+      "electron/**/*",
+      "manifest.webmanifest"
+    ],
     "extraResources": [
       {
         "from": "vendor/windows/OpenVPN-2.7.10-I001-amd64.msi",
         "to": "openvpn/OpenVPN-2.7.10-I001-amd64.msi"
+      },
+      {
+        "from": "vendor/windows/openvpn-2.7.10.tar.gz",
+        "to": "openvpn/openvpn-2.7.10-source.tar.gz"
       }
     ],
-    "win": {"target": ["nsis"],"icon": "assets/icon.ico"},
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": true,
