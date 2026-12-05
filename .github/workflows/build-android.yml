@@ -7,12 +7,18 @@ on:
       - 'app.js'
       - 'index.html'
       - 'styles.css'
+      - 'scripts/**'
       - '.github/workflows/build-android.yml'
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download official Caliber map images
+        run: node scripts/download-map-assets.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
